@@ -3,6 +3,739 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leitor de Pedidos · Grupo Ville</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      color: #1a1a2e;
+    }
+
+    /* ── Header ── */
+    .header {
+      background: linear-gradient(135deg, #002d72 0%, #0057b8 100%);
+      color: white;
+      padding: 18px 32px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+    }
+    .header-brand h1 { font-size: 20px; font-weight: 700; letter-spacing: -0.3px; }
+    .header-brand .sub { font-size: 12px; opacity: 0.75; margin-top: 2px; }
+    .btn-cfg {
+      background: rgba(255,255,255,0.15);
+      border: 1px solid rgba(255,255,255,0.3);
+      color: white;
+      padding: 7px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      font-family: inherit;
+      transition: background 0.2s;
+    }
+    .btn-cfg:hover { background: rgba(255,255,255,0.25); }
+
+    /* ── Main ── */
+    .main {
+      max-width: 940px;
+      margin: 36px auto;
+      padding: 0 20px;
+    }
+
+    /* ── Card base ── */
+    .card {
+      background: white;
+      border-radius: 16px;
+      box-shadow: 0 2px 14px rgba(0,0,0,0.08);
+      padding: 36px;
+      margin-bottom: 24px;
+    }
+
+    /* ── Drop zone ── */
+    .drop-zone {
+      border: 2px dashed #bdd0ee;
+      border-radius: 12px;
+      padding: 52px 32px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      position: relative;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color: #002d72;
+      background: #eef4ff;
+    }
+    .drop-zone .dz-icon { font-size: 52px; margin-bottom: 16px; display: block; }
+    .drop-zone h3 { font-size: 17px; color: #1a1a2e; margin-bottom: 8px; }
+    .drop-zone p { color: #777; font-size: 14px; }
+    .drop-zone p span { color: #002d72; font-weight: 600; }
+    .drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+
+    /* ── File preview ── */
+    .file-prev {
+      display: none;
+      background: #f5f8ff;
+      border: 1px solid #c8d9f0;
+      border-radius: 10px;
+      padding: 14px 18px;
+      margin-top: 16px;
+      align-items: center;
+      gap: 12px;
+    }
+    .file-prev-icon { font-size: 34px; }
+    .file-prev-info { flex: 1; }
+    .file-prev-name { font-weight: 600; font-size: 15px; }
+    .file-prev-size { font-size: 12px; color: #888; margin-top: 2px; }
+    .btn-rm {
+      background: none; border: none; cursor: pointer;
+      color: #b00; font-size: 18px; padding: 4px 8px;
+    }
+
+    .btn-process {
+      background: #002d72;
+      color: white; border: none;
+      padding: 13px 28px;
+      border-radius: 10px;
+      font-size: 15px; font-weight: 600;
+      cursor: pointer; margin-top: 20px;
+      font-family: inherit;
+      transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .btn-process:hover:not(:disabled) { background: #004aaa; transform: translateY(-1px); }
+    .btn-process:disabled { background: #b0b8cc; cursor: not-allowed; }
+
+    /* ── Loading ── */
+    .loading-area {
+      display: none;
+      text-align: center;
+      padding: 32px 16px;
+      color: #002d72;
+    }
+    .spinner {
+      width: 44px; height: 44px;
+      border: 4px solid #dce8f8;
+      border-top-color: #002d72;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-area p { font-size: 15px; font-weight: 500; }
+    .loading-area small { color: #999; font-size: 13px; }
+
+    /* ── Error ── */
+    .err-box {
+      display: none;
+      background: #fff2f2;
+      border: 1px solid #f5c2c2;
+      border-radius: 10px;
+      padding: 14px 18px;
+      color: #c00;
+      font-size: 14px;
+      margin-top: 16px;
+    }
+
+    /* ── Results ── */
+    .results-card { display: none; }
+    .results-hdr {
+      display: flex; align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      flex-wrap: wrap; gap: 12px;
+    }
+    .results-hdr h2 { font-size: 19px; }
+    .results-sub { font-size: 13px; color: #888; margin-top: 3px; }
+
+    .btn-copy {
+      background: #1a8c5c; color: white; border: none;
+      padding: 10px 20px; border-radius: 8px;
+      font-size: 14px; font-weight: 600;
+      cursor: pointer; font-family: inherit;
+      transition: all 0.2s;
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .btn-copy:hover { background: #157a50; }
+    .btn-copy.ok { background: #555; }
+
+    /* Info grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .info-chip {
+      background: #f4f8ff;
+      border: 1px solid #dce8f8;
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .info-chip .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: #888; }
+    .info-chip .val { font-size: 15px; font-weight: 700; margin-top: 4px; }
+
+    /* Table */
+    .tbl-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    thead th {
+      background: #eef4ff; color: #002d72;
+      padding: 11px 13px; text-align: left;
+      border-bottom: 2px solid #bdd0ee;
+      font-size: 11px; text-transform: uppercase;
+      letter-spacing: 0.5px; font-weight: 700;
+    }
+    tbody tr:hover { background: #f8fbff; }
+    tbody td {
+      padding: 10px 13px;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    tbody tr:last-child td { border-bottom: none; }
+    .cod-badge {
+      background: #eef4ff; color: #002d72;
+      padding: 2px 8px; border-radius: 5px;
+      font-family: 'Courier New', monospace; font-size: 12px;
+    }
+
+    /* ── Modal ── */
+    .modal-bg {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.55);
+      display: flex; align-items: center; justify-content: center;
+      z-index: 100;
+      backdrop-filter: blur(4px);
+    }
+    .modal-box {
+      background: white;
+      border-radius: 20px;
+      padding: 40px;
+      max-width: 460px; width: 90%;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+    }
+    .modal-box .modal-icon { font-size: 50px; margin-bottom: 16px; display: block; }
+    .modal-box h2 { font-size: 21px; margin-bottom: 8px; }
+    .modal-box .modal-desc {
+      color: #666; font-size: 14px;
+      line-height: 1.65; margin-bottom: 24px;
+    }
+    .modal-box .modal-desc code {
+      background: #f0f5ff; color: #002d72;
+      padding: 1px 6px; border-radius: 4px;
+      font-family: monospace; font-size: 13px;
+    }
+    .modal-inp {
+      width: 100%; padding: 12px 14px;
+      border: 2px solid #dce8f8; border-radius: 10px;
+      font-size: 14px; font-family: 'Courier New', monospace;
+      margin-bottom: 8px; outline: none;
+      transition: border-color 0.2s;
+    }
+    .modal-inp:focus { border-color: #002d72; }
+    .modal-err { color: #c00; font-size: 13px; margin-bottom: 14px; display: none; }
+    .btn-save {
+      width: 100%; padding: 13px;
+      background: #002d72; color: white; border: none;
+      border-radius: 10px; font-size: 15px; font-weight: 600;
+      cursor: pointer; font-family: inherit; transition: background 0.2s;
+    }
+    .btn-save:hover { background: #004aaa; }
+    .modal-hint {
+      font-size: 12px; color: #aaa; text-align: center; margin-top: 14px;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ══ MODAL: Chave de API ══════════════════════════════════════════════════ -->
+<div class="modal-bg" id="modalBg">
+  <div class="modal-box">
+    <span class="modal-icon">&#x1F511;</span>
+    <h2>Configurar chave de API</h2>
+    <p class="modal-desc">
+      Para usar o Leitor de Pedidos, informe sua chave de API do Claude
+      (come&ccedil;a com <code>sk-ant-</code>). Ela ficar&aacute; salva <strong>somente neste navegador</strong>
+      e n&atilde;o precisar&aacute; ser inserida novamente.
+    </p>
+    <input class="modal-inp" type="password" id="apiInp"
+           placeholder="sk-ant-api03-..." autocomplete="off"
+           onkeydown="if(event.key==='Enter') salvarChave()">
+    <div class="modal-err" id="modalErr">&#x26A0;&#xFE0F; Chave inv&aacute;lida. Deve come&ccedil;ar com <code>sk-ant-</code></div>
+
+    <hr style="border:none;border-top:1px solid #eee;margin:20px 0 16px">
+    <p style="font-size:13px;color:#444;margin-bottom:6px;font-weight:600;">URL do Proxy CORS (obrigat&oacute;rio)</p>
+    <p style="font-size:12px;color:#888;margin-bottom:10px;line-height:1.5;">
+      O navegador bloqueia chamadas diretas &agrave; API. Informe a URL do seu proxy.<br>
+      Op&ccedil;&atilde;o r&aacute;pida: <code>https://corsproxy.io/?</code>
+    </p>
+    <input class="modal-inp" type="text" id="proxyInp"
+           placeholder="https://corsproxy.io/?"
+           style="font-family:inherit;font-size:13px;"
+           onkeydown="if(event.key==='Enter') salvarChave()">
+
+    <button class="btn-save" onclick="salvarChave()">Salvar e continuar</button>
+    <div class="modal-hint">A chave fica no seu navegador. O proxy s&oacute; repassa a requisi&ccedil;&atilde;o.</div>
+  </div>
+</div>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════════ -->
+<div class="header">
+  <div class="header-brand">
+    <h1>&#x1F697; Leitor de Pedidos de Pe&ccedil;as</h1>
+    <div class="sub">Grupo Ville &middot; Powered by Claude AI</div>
+  </div>
+  <button class="btn-cfg" onclick="abrirConfig()">&#x2699;&#xFE0F; Configura&ccedil;&otilde;es</button>
+</div>
+
+<!-- ══ CONTEÚDO PRINCIPAL ════════════════════════════════════════════════════ -->
+<div class="main">
+
+  <!-- Upload card -->
+  <div class="card">
+    <div class="drop-zone" id="dropZone">
+      <span class="dz-icon">&#x1F4C4;</span>
+      <h3>Arraste um PDF ou foto do pedido aqui</h3>
+      <p>Ou <span>clique para selecionar</span> &mdash; aceita PDF e imagens (JPG, PNG, etc.)</p>
+      <input type="file" id="fileInput" accept=".pdf,image/*"
+             onchange="onFileSelect(this.files[0])">
+    </div>
+
+    <div class="file-prev" id="filePrev">
+      <div class="file-prev-icon" id="prevIcon">&#x1F4D5;</div>
+      <div class="file-prev-info">
+        <div class="file-prev-name" id="prevName"></div>
+        <div class="file-prev-size" id="prevSize"></div>
+      </div>
+      <button class="btn-rm" onclick="limparArquivo()" title="Remover">✕</button>
+    </div>
+
+    <div class="err-box" id="errBox"></div>
+
+    <div class="loading-area" id="loadingArea">
+      <div class="spinner"></div>
+      <p>Analisando pedido com IA…</p>
+      <small>Pode levar alguns segundos</small>
+    </div>
+
+    <button class="btn-process" id="btnProcess" disabled onclick="processar()">
+      &#x1F50D; Extrair dados do pedido
+    </button>
+  </div>
+
+  <!-- Resultados -->
+  <div class="card results-card" id="resultsCard">
+    <div class="results-hdr">
+      <div>
+        <h2>&#x2705; Dados extra&iacute;dos</h2>
+        <div class="results-sub" id="resultsSub"></div>
+      </div>
+      <button class="btn-copy" id="btnCopy" onclick="copiarTabela()">
+        &#x1F4CB; Copiar para Excel / Sheets
+      </button>
+    </div>
+    <div class="info-grid" id="infoGrid"></div>
+    <div class="tbl-wrap" id="tblWrap"></div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+/* ════════════════════════════════════════════════════════════════
+   Estado global
+════════════════════════════════════════════════════════════════ */
+let arquivoAtual  = null;
+let dadosExtraidos = null;
+
+/* ════════════════════════════════════════════════════════════════
+   Inicialização
+════════════════════════════════════════════════════════════════ */
+document.addEventListener('DOMContentLoaded', () => {
+  if (!getChave()) mostrarModal(true);
+  else           ocultarModal();
+  configurarDragDrop();
+});
+
+/* ════════════════════════════════════════════════════════════════
+   Chave de API
+════════════════════════════════════════════════════════════════ */
+function getChave()    { return localStorage.getItem('ville_api_key'); }
+function setChave(k)   { localStorage.setItem('ville_api_key', k); }
+function getProxy()    { return localStorage.getItem('ville_proxy_url') || ''; }
+function setProxy(url) { localStorage.setItem('ville_proxy_url', url); }
+
+function salvarChave() {
+  const k = document.getElementById('apiInp').value.trim();
+  const errEl = document.getElementById('modalErr');
+  if (!k.startsWith('sk-ant-')) { errEl.style.display = 'block'; return; }
+  errEl.style.display = 'none';
+  setChave(k);
+  const proxyVal = (document.getElementById('proxyInp').value || '').trim();
+  setProxy(proxyVal);
+  ocultarModal();
+}
+
+function abrirConfig() {
+  document.getElementById('apiInp').value   = getChave() || '';
+  document.getElementById('proxyInp').value = getProxy() || '';
+  mostrarModal(false);
+}
+
+function mostrarModal(obrigatorio) {
+  const bg = document.getElementById('modalBg');
+  bg.style.display = 'flex';
+  if (!obrigatorio) {
+    bg.onclick = e => { if (e.target === bg) ocultarModal(); };
+  } else {
+    bg.onclick = null;
+  }
+}
+
+function ocultarModal() {
+  document.getElementById('modalBg').style.display = 'none';
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Drag & Drop
+════════════════════════════════════════════════════════════════ */
+function configurarDragDrop() {
+  const zone = document.getElementById('dropZone');
+  zone.addEventListener('dragover',  e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', ()  => zone.classList.remove('dragover'));
+  zone.addEventListener('drop',      e  => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) onFileSelect(e.dataTransfer.files[0]);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Seleção de arquivo
+════════════════════════════════════════════════════════════════ */
+function onFileSelect(file) {
+  if (!file) return;
+  const ok = file.type === 'application/pdf' || file.type.startsWith('image/');
+  if (!ok) { mostrarErro('Formato não suportado. Use PDF ou imagem (JPG, PNG, etc.)'); return; }
+
+  ocultarErro();
+  arquivoAtual = file;
+
+  document.getElementById('dropZone').style.display = 'none';
+  const prev = document.getElementById('filePrev');
+  prev.style.display = 'flex';
+  document.getElementById('prevIcon').textContent = file.type === 'application/pdf' ? '📕' : '🖼️';
+  document.getElementById('prevName').textContent = file.name;
+  document.getElementById('prevSize').textContent = fmtSize(file.size);
+  document.getElementById('btnProcess').disabled = false;
+  document.getElementById('resultsCard').style.display = 'none';
+}
+
+function limparArquivo() {
+  arquivoAtual = null;
+  document.getElementById('fileInput').value = '';
+  document.getElementById('filePrev').style.display = 'none';
+  document.getElementById('dropZone').style.display = 'block';
+  document.getElementById('btnProcess').disabled = true;
+  document.getElementById('resultsCard').style.display = 'none';
+  ocultarErro();
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Processar (chamada à API Claude)
+════════════════════════════════════════════════════════════════ */
+async function processar() {
+  if (!arquivoAtual) return;
+  const chave = getChave();
+  if (!chave) { abrirConfig(); return; }
+
+  /* UI: loading */
+  document.getElementById('loadingArea').style.display = 'block';
+  document.getElementById('btnProcess').style.display = 'none';
+  document.getElementById('resultsCard').style.display = 'none';
+  ocultarErro();
+
+  try {
+    const b64    = await paraBase64(arquivoAtual);
+    const isPdf  = arquivoAtual.type === 'application/pdf';
+
+    const bloco = isPdf
+      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: b64 } }
+      : { type: 'image',    source: { type: 'base64', media_type: arquivoAtual.type, data: b64 } };
+
+    const prompt = `Você está analisando um pedido de peças automotivas do Grupo Ville.
+Extraia TODOS os itens do pedido e retorne SOMENTE um JSON válido, sem markdown e sem texto extra.
+
+Estrutura esperada:
+{
+  "cliente": "nome do cliente (string ou null)",
+  "veiculo": "modelo/marca do veículo (string ou null)",
+  "os": "número da OS/ordem de serviço (string ou null)",
+  "data": "data do pedido (string ou null)",
+  "itens": [
+    {
+      "codigo": "código/referência da peça",
+      "descricao": "descrição da peça",
+      "quantidade": 1,
+      "preco_unitario": "0,00",
+      "preco_total": "0,00"
+    }
+  ]
+}
+
+Regras:
+- Se um campo não estiver visível, use null.
+- Inclua TODOS os itens, sem excluir nenhum.
+- Retorne APENAS o JSON, nada mais.`;
+
+    const proxy   = getProxy();
+    const apiUrl  = proxy
+      ? proxy.replace(/\/?$/, '') + '/https://api.anthropic.com/v1/messages'
+      : 'https://api.anthropic.com/v1/messages';
+
+    const resp = await fetch(apiUrl, {
+      method: 'POST',
+      headers: {
+        'x-api-key':                            chave,
+        'anthropic-version':                    '2023-06-01',
+        'content-type':                         'application/json',
+        'anthropic-dangerous-direct-browser-ipc': 'true'
+      },
+      body: JSON.stringify({
+        model:      'claude-opus-4-6',
+        max_tokens: 4096,
+        messages: [{ role: 'user', content: [bloco, { type: 'text', text: prompt }] }]
+      })
+    });
+
+    if (!resp.ok) {
+      const e = await resp.json().catch(() => ({}));
+      throw new Error(e.error?.message || `Erro ${resp.status}: ${resp.statusText}`);
+    }
+
+    const payload = await resp.json();
+    const texto   = payload.content?.[0]?.text || '';
+
+    /* Parse JSON — limpa blocos markdown se houver */
+    let parsed;
+    try {
+      const limpo = texto.replace(/```json\s*/g, '').replace(/```\s*/g, '').trim();
+      parsed = JSON.parse(limpo);
+    } catch {
+      throw new Error('Não foi possível interpretar a resposta da IA. Tente com uma imagem mais nítida ou em melhor qualidade.');
+    }
+
+    dadosExtraidos = parsed;
+    renderizarResultados(parsed);
+
+  } catch (err) {
+    const msg = err.message || '';
+    if (msg.includes('Failed to fetch') || msg.includes('NetworkError') || msg.includes('CORS')) {
+      mostrarErro('Erro de rede ao chamar a API. Configure um Proxy CORS nas Configuracoes (ex: https://corsproxy.io/?).');
+    } else {
+      mostrarErro(msg || 'Erro desconhecido ao processar o arquivo.');
+    }
+  } finally {
+    document.getElementById('loadingArea').style.display = 'none';
+    document.getElementById('btnProcess').style.display = 'inline-flex';
+  }
+}
+
+/* Converte File → base64 (sem prefixo data URL) */
+function paraBase64(file) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload  = () => res(r.result.split(',')[1]);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Renderizar resultados
+════════════════════════════════════════════════════════════════ */
+function renderizarResultados(data) {
+  const card = document.getElementById('resultsCard');
+  card.style.display = 'block';
+
+  const itens = data.itens || [];
+  document.getElementById('resultsSub').textContent =
+    `${itens.length} item${itens.length !== 1 ? 's' : ''} encontrado${itens.length !== 1 ? 's' : ''}`;
+
+  /* Info chips */
+  const grid = document.getElementById('infoGrid');
+  grid.innerHTML = '';
+  [
+    ['Cliente',  data.cliente],
+    ['Veículo',  data.veiculo],
+    ['OS',       data.os],
+    ['Data',     data.data],
+  ].filter(([, v]) => v).forEach(([l, v]) => {
+    grid.innerHTML += `<div class="info-chip">
+      <div class="lbl">${l}</div>
+      <div class="val">${esc(v)}</div>
+    </div>`;
+  });
+
+  /* Tabela */
+  const wrap = document.getElementById('tblWrap');
+  if (!itens.length) {
+    wrap.innerHTML = '<p style="color:#999;text-align:center;padding:24px">Nenhum item encontrado. Tente com uma imagem mais nítida.</p>';
+    return;
+  }
+
+  const comPreco = itens.some(i => i.preco_unitario || i.preco_total);
+  let html = `<table><thead><tr>
+    <th>#</th><th>Código</th><th>Descrição</th><th>Qtd</th>
+    ${comPreco ? '<th>Preço Unit.</th><th>Total</th>' : ''}
+  </tr></thead><tbody>`;
+
+  itens.forEach((item, i) => {
+    html += `<tr>
+      <td style="color:#aaa;font-size:12px">${i + 1}</td>
+      <td><span class="cod-badge">${esc(item.codigo || '—')}</span></td>
+      <td>${esc(item.descricao || '—')}</td>
+      <td style="text-align:center;font-weight:600">${esc(String(item.quantidade ?? '—'))}</td>
+      ${comPreco
+        ? `<td>R$ ${esc(String(item.preco_unitario || '—'))}</td><td>R$ ${esc(String(item.preco_total || '—'))}</td>`
+        : ''}
+    </tr>`;
+  });
+
+  html += '</tbody></table>';
+  wrap.innerHTML = html;
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Copiar para Excel / Sheets (formato TSV)
+════════════════════════════════════════════════════════════════ */
+function copiarTabela() {
+  if (!dadosExtraidos) return;
+  const itens    = dadosExtraidos.itens || [];
+  const comPreco = itens.some(i => i.preco_unitario || i.preco_total);
+
+  const linhas = [];
+
+  /* Metadados no topo */
+  [['Cliente', dadosExtraidos.cliente], ['Veículo', dadosExtraidos.veiculo],
+   ['OS', dadosExtraidos.os], ['Data', dadosExtraidos.data]]
+    .filter(([, v]) => v)
+    .forEach(([k, v]) => linhas.push(`${k}:\t${v}`));
+
+  if (linhas.length) linhas.push('');   /* linha em branco */
+
+  /* Cabeçalho */
+  const cab = ['Código', 'Descrição', 'Quantidade'];
+  if (comPreco) cab.push('Preço Unit.', 'Total');
+  linhas.push(cab.join('\t'));
+
+  /* Linhas de dados */
+  itens.forEach(item => {
+    const row = [item.codigo || '', item.descricao || '', item.quantidade ?? ''];
+    if (comPreco) row.push(item.preco_unitario || '', item.preco_total || '');
+    linhas.push(row.join('\t'));
+  });
+
+  const tsv = linhas.join('\n');
+  const btn = document.getElementById('btnCopy');
+
+  navigator.clipboard.writeText(tsv).then(() => {
+    btn.textContent = '✅ Copiado!';
+    btn.classList.add('ok');
+    setTimeout(() => { btn.innerHTML = '📋 Copiar para Excel / Sheets'; btn.classList.remove('ok'); }, 2200);
+  }).catch(() => {
+    /* Fallback para browsers sem clipboard API */
+    const ta = document.createElement('textarea');
+    ta.value = tsv;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.textContent = '✅ Copiado!';
+    btn.classList.add('ok');
+    setTimeout(() => { btn.innerHTML = '📋 Copiar para Excel / Sheets'; btn.classList.remove('ok'); }, 2200);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Helpers
+════════════════════════════════════════════════════════════════ */
+function mostrarErro(msg) {
+  const el = document.getElementById('errBox');
+  el.textContent = '⚠️ ' + msg;
+  el.style.display = 'block';
+}
+function ocultarErro() { document.getElementById('errBox').style.display = 'none'; }
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
+ = '&#x1F4CB; Copiar para Excel / Sheets'; btn.classList.remove('ok'); }, 2200);
+  }).catch(() => {
+    const ta = document.createElement('textarea');
+    ta.value = tsv;
+    ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    btn.textContent = '&#x2705; Copiado!';
+    btn.classList.add('ok');
+    setTimeout(() => { btn.innerHTML = '&#x1F4CB; Copiar para Excel / Sheets'; btn.classList.remove('ok'); }, 2200);
+  });
+}
+
+/* ════════════════════════════════════════════════════════════════
+   Helpers
+════════════════════════════════════════════════════════════════ */
+function mostrarErro(msg) {
+  const el = document.getElementById('errBox');
+  el.textContent = '&#x26A0;&#xFE0F; ' + msg;
+  el.style.display = 'block';
+}
+function ocultarErro() { document.getElementById('errBox').style.display = 'none'; }
+
+function fmtSize(b) {
+  if (b < 1024) return b + ' B';
+  if (b < 1048576) return (b / 1024).toFixed(1) + ' KB';
+  return (b / 1048576).toFixed(1) + ' MB';
+}
+
+function esc(s) {
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+</script>
+</body>
+</html>
+
+</script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Leitor de Pedidos Â· Grupo Ville</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
